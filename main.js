@@ -3,12 +3,16 @@ import { initBg } from "./bg.js";
 import * as sfx from "./audio.js";
 import { pieceSVG } from "./pieces_standard.js";
 import { VARIANTS } from "./variant_index.js";
+import { SuperVariant } from "./variant_super.js";
+import { superPieceSVG } from "./pieces_super.js";
+import { startSuper, resignS, stopS } from "./board_super.js";
 import { startGame, stop, resign, leave, onRoom } from "./board.js";
 import { createRoom, joinRoom, watchRoom, cancelRoom } from "./room.js";
 const $ = (id) => document.getElementById(id);
 let user = null, prof = null, mi = 0, waiting = false, roomCode = null, unwatch = null;
-const cfg = { mode: "ai", color: "w", time: 10, level: 10 };
-const MODES = [...VARIANTS, { soon: true, name: "Sắp ra mắt (sẽ bổ sung)" }];
+const cfg = { mode: "ai", color: "w", time: 10, level: 10, pts: 0 };
+const MODES = [...VARIANTS, SuperVariant, { soon: true, name: "Sắp ra mắt (sẽ bổ sung)" }];
+let cur = MODES[0];
 const show = (id) => document.querySelectorAll(".scr").forEach((s) => s.classList.toggle("on", s.id === id));
 const toast = (t) => { const e = $("toast"); e.textContent = t; e.classList.add("on"); setTimeout(() => e.classList.remove("on"), 2800); };
 const genCode = () => Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.random() * 32 | 0]).join("");
@@ -37,12 +41,15 @@ $("vS").oninput = (e) => sfx.setVol("s", e.target.value / 100);
 
 function renderMode() {
   const m = MODES[mi];
-  $("modeCard").innerHTML = m.soon ? '<span class="q">?</span>' : pieceSVG("k", "w");
+  $("modeCard").innerHTML = m.soon ? '<span class="q">?</span>' : m.id === "super" ? superPieceSVG("q", "w", { u: 1 }) : pieceSVG("k", "w");
+  $("modeRule").hidden = m.id !== "super";
   $("modeName").textContent = m.name;
 }
 $("mPrev").onclick = () => { mi = (mi + MODES.length - 1) % MODES.length; renderMode(); };
 $("mNext").onclick = () => { mi = (mi + 1) % MODES.length; renderMode(); };
-$("modeCard").onclick = () => { if (MODES[mi].soon) return toast("Chế độ này sẽ bổ sung sau"); resetSetup(); show("scrSetup"); };
+$("modeCard").onclick = () => { if (MODES[mi].soon) return toast("Chế độ này sẽ bổ sung sau"); cur = MODES[mi]; resetSetup(); show("scrSetup"); };
+$("modeRule").onclick = () => $("ruleModal").classList.add("on");
+$("ruleClose").onclick = () => $("ruleModal").classList.remove("on");
 $("mBack").onclick = () => show("scrMenu");
 
 $("dL").innerHTML = pieceSVG("n", "w"); $("dR").innerHTML = pieceSVG("q", "b");
@@ -55,11 +62,13 @@ function resetSetup() {
   stopWait();
   $("code").textContent = genCode();
   $("codeBox").hidden = cfg.mode !== "human"; $("lvlBox").hidden = cfg.mode !== "ai";
+  $("practiceBox").hidden = cur.id !== "super";
+  if (cur.id === "super") { $("codeBox").hidden = true; $("lvlBox").hidden = true; }
 }
 document.querySelectorAll(".chips").forEach((g) => g.addEventListener("click", (e) => {
   const c = e.target.closest(".chip"); if (!c) return;
   g.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c));
-  const k = g.dataset.k; cfg[k] = k === "time" ? +c.dataset.v : c.dataset.v;
+  const k = g.dataset.k; cfg[k] = k === "time" || k === "pts" ? +c.dataset.v : c.dataset.v;
   if (k === "mode") resetSetup();
 }));
 $("lvl").oninput = (e) => { cfg.level = +e.target.value; $("lvlTxt").textContent = cfg.level; };
@@ -67,6 +76,7 @@ $("lvl").oninput = (e) => { cfg.level = +e.target.value; $("lvlTxt").textContent
 function begin(c) { $("result").classList.remove("on"); show("scrGame"); startGame(VARIANTS[0], c); }
 
 $("btnStart").onclick = async () => {
+  if (cur.id === "super") { stop(); $("result").classList.remove("on"); show("scrGame"); return startSuper(SuperVariant, { pts: cfg.pts, name: myName() }); }
   const color = cfg.color === "r" ? (Math.random() < 0.5 ? "w" : "b") : cfg.color;
   if (cfg.mode === "ai") return begin({ ...cfg, color, name: myName() });
   if (waiting) return stopWait();
@@ -100,6 +110,6 @@ $("joinOk").onclick = async () => {
 };
 $("sBack").onclick = () => { stopWait(); show("scrMode"); };
 
-$("btnResign").onclick = resign;
-$("btnLeave").onclick = () => { leave(); unw(); roomCode = null; show("scrSetup"); resetSetup(); };
+$("btnResign").onclick = () => cur.id === "super" ? resignS() : resign();
+$("btnLeave").onclick = () => { cur.id === "super" ? stopS() : leave(); unw(); roomCode = null; show("scrSetup"); resetSetup(); };
 $("resBack").onclick = () => { unw(); roomCode = null; $("result").classList.remove("on"); show("scrSetup"); resetSetup(); };

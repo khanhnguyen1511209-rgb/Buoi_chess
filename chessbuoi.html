@@ -14,6 +14,7 @@
   <h2>Chọn chế độ</h2>
   <div class="row"><button id="mPrev" class="btn sm">◀</button><div id="modeCard" class="card"></div><button id="mNext" class="btn sm">▶</button></div>
   <h3 id="modeName"></h3>
+  <button id="modeRule" class="btn sm ghost" hidden>Luật chơi</button>
   <button id="mBack" class="btn ghost">Quay lại</button>
 </section>
 
@@ -26,6 +27,7 @@
     <div class="chips" data-k="color"><button class="chip on" data-v="w">Trắng</button><button class="chip" data-v="b">Đen</button><button class="chip" data-v="r">Ngẫu nhiên</button></div>
     <label>Thời gian</label>
     <div class="chips" data-k="time"><button class="chip" data-v="1">1p</button><button class="chip" data-v="3">3p</button><button class="chip" data-v="5">5p</button><button class="chip on" data-v="10">10p</button><button class="chip" data-v="15">15p</button><button class="chip" data-v="30">30p</button><button class="chip" data-v="0">Vô hạn</button></div>
+    <div id="practiceBox" hidden><label>Điểm khởi đầu (mode này hiện chơi 2 người cùng máy)</label><div class="chips" data-k="pts"><button class="chip on" data-v="0">Ván thường: 0 điểm</button><button class="chip" data-v="2">Ván tập: 2 điểm</button></div></div>
     <div id="codeBox" hidden><label>Mã ván đấu</label><div id="code" class="code"></div></div>
     <div id="lvlBox"><label>Cấp độ máy: <b id="lvlTxt">10</b> / 36</label><input id="lvl" type="range" min="1" max="36" value="10"></div>
     <button id="btnStart" class="btn">Bắt đầu</button>
@@ -38,7 +40,7 @@
   <div class="bar"><span id="nameTop"></span><span id="clkTop" class="clk"></span></div>
   <div id="board"></div>
   <div class="bar"><span id="nameBot"></span><span id="clkBot" class="clk"></span></div>
-  <div class="row"><button id="btnResign" class="btn sm ghost">Đầu hàng</button><button id="btnLeave" class="btn sm ghost">Rời ván</button></div>
+  <div class="row"><button id="btnUp" class="btn sm" hidden>Nâng cấp</button><button id="btnResign" class="btn sm ghost">Đầu hàng</button><button id="btnLeave" class="btn sm ghost">Rời ván</button></div>
 </section>
 
 <div id="setModal" class="modal"><div class="box"><h2>Cài đặt</h2>
@@ -50,6 +52,19 @@
   <div class="row"><button id="joinOk" class="btn sm">Vào</button><button id="joinNo" class="btn sm ghost">Hủy</button></div></div></div>
 <div id="promo" class="modal"></div>
 <div id="result" class="modal"><div class="box"><h2 id="resTxt"></h2><button id="resBack" class="btn sm">Về thiết lập</button></div></div>
+<div id="info" class="info" hidden></div>
+<div id="ruleModal" class="modal"><div class="box rules"><h2>Luật: Đấu trường siêu cấp</h2><ul>
+<li><b>Thắng</b> khi ăn được vua. Ko bắt tốt qua đường. Nhập thành bình thường. Ô vua bị tấn công sẽ hiện cảnh báo đỏ.</li>
+<li><b>Điểm</b> khi ăn quân: tốt 1, xe/tượng 2, mã 3, hậu 4. Ăn quân đã nâng cấp +1. Tốt ghẻ 0 điểm.</li>
+<li><b>Nâng cấp:</b> đủ 4 điểm thì nút Nâng cấp sáng. Chọn quân, xem kỹ năng, bấm Nâng cấp. Ko tốn lượt, mỗi quân 1 lần. Giá: tốt 1, xe/tượng 2, mã 3, hậu/vua 4.</li>
+<li><b>Tốt - Cơ động:</b> đi ngang 1 ô, ăn thẳng. Phong cấp thành quân thường.</li>
+<li><b>Xe - Bảo vệ:</b> ăn thêm 4 ô chéo sát bên.</li>
+<li><b>Tượng - Phản chiếu:</b> chạm tường phản 1 lần, vào góc thì dừng.</li>
+<li><b>Mã - Chiến binh:</b> đổi chỗ với tốt phe mình trên đường chữ L (ô xanh lá).</li>
+<li><b>Hậu - Pháo công:</b> bỏ qua 1 quân cản để ăn quân ngay sau nó.</li>
+<li><b>Vua - Kiến chúa:</b> sau khi vua đã đi 1 nước, được đứng yên đẻ tốt ghẻ (ô xanh ngọc) quanh vua. Mỗi lần đẻ, vua phải đi lại 1 nước mới đẻ tiếp. Tốt ghẻ chỉ đi thẳng 1 ô, ko ăn; 1 điểm lên tốt thường, thêm 1 điểm lên Cơ động.</li>
+<li><b>Màu ô:</b> xanh dương = đi, đỏ = ăn, xanh lá = đổi chỗ, viền đỏ nét đứt = ô đang bị tấn công.</li>
+<li><b>Hòa:</b> chỉ còn 2 vua thường, lặp thế 3 lần, hoặc hết nước đi.</li></ul><button id="ruleClose" class="btn sm">Đóng</button></div></div>
 <div id="toast"></div>
 <script type="module" src="main.js"></script>
 </body></html>

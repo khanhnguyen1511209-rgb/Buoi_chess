@@ -1,77 +1,55 @@
 <!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Buoi Chess</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 520px; margin: 40px auto; padding: 0 16px; }
-    button { padding: 10px 18px; font-size: 16px; cursor: pointer; }
-    #out { margin: 16px 0; }
-  </style>
-</head>
-<body>
-  <h1>Buoi Chess</h1>
-  <div id="out">Đang tải...</div>
-  <button id="btnLogin" hidden>Đăng nhập Google</button>
-  <button id="btnLogout" hidden>Đăng xuất</button>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Buồi Béo Chess</title><link rel="stylesheet" href="style.css"></head><body>
+<div id="bg"></div>
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
-      from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc, serverTimestamp }
-      from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+<section id="scrMenu" class="scr on">
+  <h1 class="title">Buồi Béo<br>Chess</h1>
+  <div class="col"><button id="btnPlay" class="btn" disabled>Chơi</button><button id="btnSet" class="btn">Cài đặt</button><button id="btnExit" class="btn">Thoát</button></div>
+  <p id="hint">Đăng nhập Gmail để chơi</p>
+  <div id="acc"><span id="who"></span><button id="btnLogin" class="btn sm">Đăng nhập</button></div>
+</section>
 
-    const app = initializeApp({
-      apiKey: "AIzaSyDr3aFzwsLtFq74SMjb-5e35YsBNKqbuq0",
-      authDomain: "buoi-chess.firebaseapp.com",
-      projectId: "buoi-chess",
-      storageBucket: "buoi-chess.firebasestorage.app",
-      messagingSenderId: "105562593987",
-      appId: "1:105562593987:web:9ae6d9d3de01f2d37d2076"
-    });
-    const auth = getAuth(app);
-    const db = getFirestore(app);
+<section id="scrMode" class="scr">
+  <h2>Chọn chế độ</h2>
+  <div class="row"><button id="mPrev" class="btn sm">◀</button><div id="modeCard" class="card"></div><button id="mNext" class="btn sm">▶</button></div>
+  <h3 id="modeName"></h3>
+  <button id="mBack" class="btn ghost">Quay lại</button>
+</section>
 
-    const out = document.getElementById("out");
-    const btnLogin = document.getElementById("btnLogin");
-    const btnLogout = document.getElementById("btnLogout");
+<section id="scrSetup" class="scr">
+  <h2>Thiết lập ván đấu</h2>
+  <div class="row"><div class="deco" id="dL"></div>
+  <div class="panel">
+    <div class="chips" data-k="mode"><button class="chip" data-v="human">Đấu với người</button><button class="chip on" data-v="ai">Đấu với máy</button></div>
+    <label>Bên của bạn</label>
+    <div class="chips" data-k="color"><button class="chip on" data-v="w">Trắng</button><button class="chip" data-v="b">Đen</button><button class="chip" data-v="r">Ngẫu nhiên</button></div>
+    <label>Thời gian</label>
+    <div class="chips" data-k="time"><button class="chip" data-v="1">1p</button><button class="chip" data-v="3">3p</button><button class="chip" data-v="5">5p</button><button class="chip on" data-v="10">10p</button><button class="chip" data-v="15">15p</button><button class="chip" data-v="30">30p</button><button class="chip" data-v="0">Vô hạn</button></div>
+    <div id="codeBox" hidden><label>Mã ván đấu</label><div id="code" class="code"></div></div>
+    <div id="lvlBox"><label>Cấp độ máy: <b id="lvlTxt">10</b> / 36</label><input id="lvl" type="range" min="1" max="36" value="10"></div>
+    <button id="btnStart" class="btn">Bắt đầu</button>
+    <button id="btnJoin" class="btn ghost">Join bằng mã</button>
+    <button id="sBack" class="btn ghost">Quay lại</button>
+  </div><div class="deco" id="dR"></div></div>
+</section>
 
-    btnLogin.onclick = () =>
-      signInWithPopup(auth, new GoogleAuthProvider())
-        .catch(e => out.textContent = "Lỗi đăng nhập: " + e.code);
-    btnLogout.onclick = () => signOut(auth);
+<section id="scrGame" class="scr">
+  <div class="bar"><span id="nameTop"></span><span id="clkTop" class="clk"></span></div>
+  <div id="board"></div>
+  <div class="bar"><span id="nameBot"></span><span id="clkBot" class="clk"></span></div>
+  <div class="row"><button id="btnResign" class="btn sm ghost">Đầu hàng</button><button id="btnLeave" class="btn sm ghost">Rời ván</button></div>
+</section>
 
-    // Tạo hồ sơ lần đầu, lấy hồ sơ nếu đã có
-    async function ensureProfile(user) {
-      const ref = doc(db, "users", user.uid);
-      const snap = await getDoc(ref);
-      if (snap.exists()) return snap.data();
-      const profile = {
-        name: user.displayName || "Người chơi",
-        email: user.email || "",
-        eloOnline: 1000,
-        eloAI: 1000,
-        games: 0,
-        createdAt: serverTimestamp()
-      };
-      await setDoc(ref, profile);
-      return profile;
-    }
-
-    onAuthStateChanged(auth, async (user) => {
-      btnLogin.hidden = !!user;
-      btnLogout.hidden = !user;
-      if (!user) { out.textContent = "Chưa đăng nhập"; return; }
-      out.textContent = "Đang lấy hồ sơ...";
-      try {
-        const p = await ensureProfile(user);
-        out.textContent = `Xin chào ${p.name} | Elo online: ${p.eloOnline} | Elo máy: ${p.eloAI}`;
-      } catch (e) {
-        out.textContent = "Lỗi Firestore: " + e.code;
-      }
-    });
-  </script>
-</body>
-</html>
+<div id="setModal" class="modal"><div class="box"><h2>Cài đặt</h2>
+  <label>Âm nhạc</label><input id="vM" type="range" min="0" max="100">
+  <label>Âm thanh hiệu ứng</label><input id="vS" type="range" min="0" max="100">
+  <button id="setClose" class="btn sm">Đóng</button></div></div>
+<div id="joinModal" class="modal"><div class="box"><h2>Nhập mã ván đấu</h2>
+  <input id="joinCode" class="inp" maxlength="6" placeholder="ABC123">
+  <div class="row"><button id="joinOk" class="btn sm">Vào</button><button id="joinNo" class="btn sm ghost">Hủy</button></div></div></div>
+<div id="promo" class="modal"></div>
+<div id="result" class="modal"><div class="box"><h2 id="resTxt"></h2><button id="resBack" class="btn sm">Về thiết lập</button></div></div>
+<div id="toast"></div>
+<script type="module" src="main.js"></script>
+</body></html>

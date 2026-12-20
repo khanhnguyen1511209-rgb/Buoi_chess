@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Buoi Chess</title>
+</head>
+<body>
+  <h1>Buoi Chess</h1>
+  <div id="out">Đang tải...</div>
+  <button id="btnLogin" hidden>Đăng nhập Google</button>
+  <button id="btnLogout" hidden>Đăng xuất</button>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
+      from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, serverTimestamp }
+      from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    const app = initializeApp({
+      apiKey: "AIzaSyDr3aFzwsLtFq74SMjb-5e35YsBNKqbuq0",
+      authDomain: "buoi-chess.firebaseapp.com",
+      projectId: "buoi-chess",
+      storageBucket: "buoi-chess.firebasestorage.app",
+      messagingSenderId: "105562593987",
+      appId: "1:105562593987:web:9ae6d9d3de01f2d37d2076"
+    });
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const out = document.getElementById("out");
+    const bi = document.getElementById("btnLogin");
+    const bo = document.getElementById("btnLogout");
+
+    bi.onclick = () => signInWithPopup(auth, new GoogleAuthProvider())
+      .catch(e => out.textContent = "Lỗi: " + e.code);
+    bo.onclick = () => signOut(auth);
+
+    async function ensureProfile(user) {
+      const ref = doc(db, "users", user.uid);
+      const snap = await getDoc(ref);
+      if (snap.exists()) return snap.data();
+      const profile = {
+        name: user.displayName, email: user.email,
+        eloOnline: 1000, eloAI: 1000, games: 0,
+        createdAt: serverTimestamp()
+      };
+      await setDoc(ref, profile);
+      return profile;
+    }
+
+    onAuthStateChanged(auth, async (user) => {
+      bi.hidden = !!user;
+      bo.hidden = !user;
+      if (!user) { out.textContent = "Chưa đăng nhập"; return; }
+      try {
+        const p = await ensureProfile(user);
+        out.textContent = `Xin chào ${p.name} | Elo online: ${p.eloOnline} | Elo máy: ${p.eloAI}`;
+      } catch (e) {
+        out.textContent = "Lỗi Firestore: " + e.code;
+      }
+    });
+  </script>
+</body>
+</html>

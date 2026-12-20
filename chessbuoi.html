@@ -4,6 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Buoi Chess</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 520px; margin: 40px auto; padding: 0 16px; }
+    button { padding: 10px 18px; font-size: 16px; cursor: pointer; }
+    #out { margin: 16px 0; }
+  </style>
 </head>
 <body>
   <h1>Buoi Chess</h1>
@@ -30,20 +35,25 @@
     const db = getFirestore(app);
 
     const out = document.getElementById("out");
-    const bi = document.getElementById("btnLogin");
-    const bo = document.getElementById("btnLogout");
+    const btnLogin = document.getElementById("btnLogin");
+    const btnLogout = document.getElementById("btnLogout");
 
-    bi.onclick = () => signInWithPopup(auth, new GoogleAuthProvider())
-      .catch(e => out.textContent = "Lỗi: " + e.code);
-    bo.onclick = () => signOut(auth);
+    btnLogin.onclick = () =>
+      signInWithPopup(auth, new GoogleAuthProvider())
+        .catch(e => out.textContent = "Lỗi đăng nhập: " + e.code);
+    btnLogout.onclick = () => signOut(auth);
 
+    // Tạo hồ sơ lần đầu, lấy hồ sơ nếu đã có
     async function ensureProfile(user) {
       const ref = doc(db, "users", user.uid);
       const snap = await getDoc(ref);
       if (snap.exists()) return snap.data();
       const profile = {
-        name: user.displayName, email: user.email,
-        eloOnline: 1000, eloAI: 1000, games: 0,
+        name: user.displayName || "Người chơi",
+        email: user.email || "",
+        eloOnline: 1000,
+        eloAI: 1000,
+        games: 0,
         createdAt: serverTimestamp()
       };
       await setDoc(ref, profile);
@@ -51,9 +61,10 @@
     }
 
     onAuthStateChanged(auth, async (user) => {
-      bi.hidden = !!user;
-      bo.hidden = !user;
+      btnLogin.hidden = !!user;
+      btnLogout.hidden = !user;
       if (!user) { out.textContent = "Chưa đăng nhập"; return; }
+      out.textContent = "Đang lấy hồ sơ...";
       try {
         const p = await ensureProfile(user);
         out.textContent = `Xin chào ${p.name} | Elo online: ${p.eloOnline} | Elo máy: ${p.eloAI}`;

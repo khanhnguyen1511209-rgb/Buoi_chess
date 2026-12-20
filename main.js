@@ -34,7 +34,6 @@ $("btnSet").onclick = () => { $("vM").value = sfx.getVol().m * 100; $("vS").valu
 $("setClose").onclick = () => $("setModal").classList.remove("on");
 $("vM").oninput = (e) => sfx.setVol("m", e.target.value / 100);
 $("vS").oninput = (e) => sfx.setVol("s", e.target.value / 100);
-$("btnExit").onclick = () => { window.close(); setTimeout(() => { location.href = "about:blank"; }, 200); };
 
 function renderMode() {
   const m = MODES[mi];

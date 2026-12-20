@@ -1,22 +1,38 @@
 import { pieceSVG } from "./pieces_standard.js";
 import { pickMove } from "./ai.js";
+import { sendMoves, finishRoom } from "./room.js";
 import * as sfx from "./audio.js";
 const $ = (id) => document.getElementById(id);
 const F = "abcdefgh";
-let G, cfg, sel, legal, last, flip, clk, tm, done;
+let G, cfg, sel, legal, last, flip, clk, tm, done, hist;
+const online = () => cfg.mode === "online";
+const net = (p) => p.catch((e) => console.error(e));
+const side = (c) => (c === "w" ? "Trắng" : "Đen");
 
 export function startGame(variant, c) {
-  G = variant.create(); cfg = c; sel = null; legal = []; last = null; done = false; flip = c.color === "b";
+  G = variant.create(); cfg = c; sel = null; legal = []; last = null; done = false; hist = []; flip = c.color === "b";
   clk = { w: c.time * 60000, b: c.time * 60000 };
   clearInterval(tm); if (c.time) tm = setInterval(tick, 200);
-  $("nameBot").textContent = c.name; $("nameTop").textContent = "Máy cấp " + c.level;
+  $("nameBot").textContent = c.name; $("nameTop").textContent = c.opp || "Máy cấp " + c.level;
   $("board").onclick = onClick;
   draw(); clocks();
-  if (G.turn() !== cfg.color) setTimeout(aiMove, 400);
+  if (!online() && G.turn() !== cfg.color) setTimeout(aiMove, 400);
 }
 export function stop() { done = true; clearInterval(tm); }
-export function resign() { if (!done) end("Bạn đầu hàng. " + (cfg.color === "w" ? "Đen" : "Trắng") + " thắng"); }
-
+const resignMsg = () => side(cfg.color) + " đầu hàng. " + side(cfg.color === "w" ? "b" : "w") + " thắng";
+export function resign() { if (done) return; const m = resignMsg(); if (online()) net(finishRoom(cfg.code, m)); end(m); }
+export function leave() { if (!done && online()) net(finishRoom(cfg.code, resignMsg())); stop(); }
+// Nhận dữ liệu phòng từ Firestore: áp dụng nước đi mới của đối thủ
+export function onRoom(d) {
+  if (!d || done) return;
+  while (hist.length < d.moves.length) {
+    const r = d.moves[hist.length];
+    const m = G.all().find((x) => x.from === r.from && x.to === r.to && (x.promotion || "") === r.promotion);
+    if (!m) break;
+    play(m, true);
+  }
+  if (d.status === "finished" && !done) end(d.reason || "Ván đã kết thúc");
+}
 function fmt(ms) { if (!cfg.time) return "∞"; const s = Math.max(0, Math.ceil(ms / 1000)); return (s / 60 | 0) + ":" + String(s % 60).padStart(2, "0"); }
 function clocks() {
   const o = cfg.color === "w" ? "b" : "w";
@@ -25,7 +41,12 @@ function clocks() {
 function tick() {
   if (done) return;
   const t = G.turn(); clk[t] -= 200; clocks();
-  if (clk[t] <= 0) end((t === "w" ? "Trắng" : "Đen") + " hết giờ. " + (t === "w" ? "Đen" : "Trắng") + " thắng");
+  if (clk[t] <= 0) {
+    if (online() && t !== cfg.color) return; // chờ máy đối thủ báo hết giờ
+    const m = side(t) + " hết giờ. " + side(t === "w" ? "b" : "w") + " thắng";
+    if (online()) net(finishRoom(cfg.code, m));
+    end(m);
+  }
 }
 function draw() {
   const bd = G.board(); let h = "";
@@ -58,17 +79,20 @@ function promo(mv) {
     box.classList.remove("on"); play(mv.find((m) => m.promotion === t));
   };
 }
-function play(m) {
-  G.move(m); last = m; sel = null; legal = [];
+function play(m, remote) {
+  G.move(m); hist.push({ from: m.from, to: m.to, promotion: m.promotion || "" });
+  last = m; sel = null; legal = [];
+  if (online() && !remote) net(sendMoves(cfg.code, hist));
   const cap = m.flags.includes("c") || m.flags.includes("e");
   draw(); clocks();
-  if (G.mate()) { sfx.capture(); return end((G.turn() === "w" ? "Đen" : "Trắng") + " thắng bằng chiếu bí"); }
+  if (G.mate()) { sfx.capture(); return end(side(G.turn() === "w" ? "b" : "w") + " thắng bằng chiếu bí"); }
   if (G.over()) return end("Hòa");
   G.check() ? sfx.check() : cap ? sfx.capture() : sfx.move();
-  if (G.turn() !== cfg.color) setTimeout(aiMove, 400);
+  if (!online() && G.turn() !== cfg.color) setTimeout(aiMove, 400);
 }
 function aiMove() { if (!done) play(pickMove(G, cfg.level)); }
 function end(msg) {
+  if (done) return;
   done = true; clearInterval(tm); sfx.end();
   $("resTxt").textContent = msg; $("result").classList.add("on");
 }

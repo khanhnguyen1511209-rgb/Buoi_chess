@@ -112,6 +112,17 @@ function attacked(B, x, y, c) {
   }
   B[y][x] = save; return hit;
 }
+// Đánh dấu unsafe cho nước đi của vua vào ô bị tấn công (bỏ vua khỏi ô gốc để xe/hậu "xuyên" qua vua được tính đúng)
+function mark(B, list, c) {
+  for (const a of list) {
+    if (a.k !== "move" || a.castle) continue;
+    const [fx, fy] = xy(a.from), p = B[fy][fx];
+    if (p.t !== "k") continue;
+    const [tx, ty] = xy(a.to);
+    B[fy][fx] = null; a.unsafe = attacked(B, tx, ty, c); B[fy][fx] = p;
+  }
+  return list;
+}
 const uniq = (l) => { const m = new Map(); for (const a of l) m.set([a.k, a.from, a.to, a.promo || ""].join(), a); return [...m.values()]; };
 
 export const SuperVariant = {
@@ -129,7 +140,7 @@ export const SuperVariant = {
     const all = () => {
       const l = [];
       for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) if (B[j][i] && B[j][i].c === S.turn) l.push(...gen(B, i, j, true));
-      return uniq(l);
+      return mark(B, uniq(l), S.turn);
     };
     const bare = () => B.every((r) => r.every((p) => !p || (p.t === "k" && !p.u)));
     const upgradables = () => {
@@ -145,7 +156,7 @@ export const SuperVariant = {
       turn: () => S.turn, board: () => B, pts: () => ({ ...S.pts }),
       winner: () => S.win, isDraw: () => S.draw, over: () => !!(S.win || S.draw),
       all, upgradables, attacked: (s, c) => { const [x, y] = xy(s); return attacked(B, x, y, c); },
-      actions(s) { if (S.win || S.draw) return []; const [x, y] = xy(s), p = B[y][x]; return p && p.c === S.turn ? uniq(gen(B, x, y, true)) : []; },
+      actions(s) { if (S.win || S.draw) return []; const [x, y] = xy(s), p = B[y][x]; return p && p.c === S.turn ? mark(B, uniq(gen(B, x, y, true)), S.turn) : []; },
       put(s, t, c, o = {}) { const [x, y] = xy(s); B[y][x] = { t, c, u: 0, ...o }; }, // dùng cho test
       do(a) {
         if (S.win || S.draw) throw new Error("Ván đã kết thúc");
@@ -162,6 +173,7 @@ export const SuperVariant = {
         }
         const L = all().find((m) => m.k === a.k && m.from === a.from && m.to === a.to && (m.promo || "") === (a.promo || ""));
         if (!L) throw new Error("Nước đi ko hợp lệ");
+        if (L.unsafe) throw new Error("Vua ko được đi vào ô bị tấn công");
         const [fx, fy] = xy(L.from), [tx, ty] = xy(L.to), p = B[fy][fx];
         if (L.k === "move") {
           const q = B[ty][tx];
@@ -175,7 +187,7 @@ export const SuperVariant = {
         S.turn = other(c);
         if (!S.win) {
           const k = key(); S.seen[k] = (S.seen[k] || 0) + 1;
-          if (S.seen[k] >= 3 || bare() || !all().length) S.draw = true;
+          if (S.seen[k] >= 3 || bare() || !all().some((m) => !m.unsafe)) S.draw = true;
         }
       },
       setTurn: (c) => { S.turn = c; }
